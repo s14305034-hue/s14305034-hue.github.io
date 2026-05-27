@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>極光霓虹俄羅斯方塊 - Neon Aurora Tetris</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for futuristic look -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: radial-gradient(circle at center, #101524 0%, #07090e 100%);
+            touch-action: manipulation;
+        }
+        .tech-font {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* Neon glowing borders */
+        .neon-border-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.25), inset 0 0 10px rgba(6, 182, 212, 0.1);
+            border: 1px solid rgba(6, 182, 212, 0.4);
+        }
+        .neon-border-pink {
+            box-shadow: 0 0 15px rgba(236, 72, 153, 0.25), inset 0 0 10px rgba(236, 72, 153, 0.1);
+            border: 1px solid rgba(236, 72, 153, 0.4);
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 8px rgba(6, 182, 212, 0.6);
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 8px rgba(236, 72, 153, 0.6);
+        }
+        /* Grid background for main board container */
+        .arcade-grid {
+            background-size: 20px 20px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        }
+        /* Disable text selection */
+        .no-select {
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-3 text-slate-200 overflow-x-hidden no-select">
+
+    <!-- Header Section -->
+    <header class="w-full max-w-lg flex justify-between items-center py-2 px-4 z-10">
+        <div>
+            <h1 class="text-2xl md:text-3xl font-extrabold tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-500 tech-font neon-text-cyan">
+                NEON TETRIS
+            </h1>
+            <p class="text-xs text-cyan-400/70 tracking-widest tech-font uppercase">Aurora Edition</p>
+        </div>
+        <div class="text-right">
+            <span class="text-[10px] text-slate-400 block uppercase tracking-wider">High Score</span>
+            <span id="high-score-display" class="text-xl font-bold text-pink-500 tech-font neon-text-pink">000000</span>
+        </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="w-full max-w-4xl flex flex-col lg:flex-row gap-4 items-center justify-center my-auto px-2">
+        
+        <!-- Left Column: Hold Area (Desktop) / Info Summary -->
+        <div class="hidden lg:flex flex-col gap-4 w-32">
+            <div class="bg-slate-900/80 p-3 rounded-xl neon-border-cyan text-center backdrop-blur-md">
+                <span class="text-xs text-cyan-400 uppercase tracking-widest block mb-2 tech-font">Hold</span>
+                <div class="w-24 h-24 bg-slate-950/90 rounded-lg flex items-center justify-center border border-slate-800">
+                    <canvas id="hold-canvas" width="80" height="80"></canvas>
+                </div>
+            </div>
+            
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800 text-center backdrop-blur-md">
+                <span class="text-xs text-slate-400 uppercase tracking-wider block mb-1">Level</span>
+                <span id="level-display" class="text-3xl font-extrabold text-cyan-400 tech-font">1</span>
+            </div>
+
+            <div class="bg-slate-900/80 p-3 rounded-xl border border-slate-800 text-center backdrop-blur-md">
+                <span class="text-xs text-slate-400 uppercase tracking-wider block mb-1">Lines</span>
+                <span id="lines-display" class="text-3xl font-extrabold text-teal-400 tech-font">0</span>
+            </div>
+        </div>
+
+        <!-- Center: Game Board Screen -->
+        <div class="relative">
+            <!-- Overlay Mask (Start / Pause / Game Over) -->
+            <div id="game-overlay" class="absolute inset-0 bg-slate-950/95 rounded-2xl z-20 flex flex-col items-center justify-center text-center p-6 transition-all duration-300">
+                <div id="overlay-glow-logo" class="w-20 h-20 bg-cyan-500/10 rounded-full flex items-center justify-center mb-4 border border-cyan-500/30">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <h2 id="overlay-title" class="text-3xl md:text-4xl font-black text-cyan-400 mb-2 tracking-widest tech-font neon-text-cyan">TETRIS</h2>
+                <p id="overlay-message" class="text-slate-400 mb-6 text-sm max-w-xs leading-relaxed">
+                    探索極光脈衝，感受霓虹方塊的消除快感！
+                </p>
+                <button id="start-button" class="px-8 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black rounded-xl shadow-lg shadow-cyan-500/20 transition-all duration-200 transform active:scale-95 tracking-widest text-md uppercase tech-font">
+                    開始遊戲
+                </button>
+            </div>
+
+            <!-- Main Canvas Wrap -->
+            <div class="bg-slate-900/90 p-2 md:p-3 rounded-2xl neon-border-cyan shadow-2xl backdrop-blur-md">
+                <canvas id="tetris-canvas" width="300" height="600" class="bg-slate-950 rounded-xl arcade-grid block mx-auto"></canvas>
+            </div>
+        </div>
+
+        <!-- Right Column: Next Preview & Stats (Responsive Top-Side/Down-Side Arrangement) -->
+        <div class="flex lg:flex-col gap-4 w-full lg:w-32 max-w-xs lg:max-w-none justify-between lg:justify-start px-2 mt-2 lg:mt-0">
+            <!-- Next Preview Block -->
+            <div class="bg-slate-900/80 p-3 rounded-xl neon-border-pink text-center flex-1 lg:flex-none backdrop-blur-md">
+                <span class="text-xs text-pink-500 uppercase tracking-widest block mb-2 tech-font">Next</span>
+                <div class="w-24 h-24 bg-slate-950/90 rounded-lg flex items-center justify-center mx-auto border border-slate-800">
+                    <canvas id="next-canvas" width="80" height="80"></canvas>
+                </div>
+            </div>
+
+            <!-- Mini Stats Block for Mobile / Tablet Screen -->
+            <div class="flex flex-col gap-1.5 flex-1 lg:hidden text-xs justify-center font-semibold">
+                <div class="flex justify-between items-center bg-slate-950/50 px-3 py-1.5 rounded border border-slate-800/80">
+                    <span class="text-slate-400">分數 Score</span>
+                    <span id="score-val-mobile" class="text-pink-400 font-bold tech-font text-sm">0</span>
+                </div>
+                <div class="flex justify-between items-center bg-slate-950/50 px-3 py-1.5 rounded border border-slate-800/80">
+                    <span class="text-slate-400">等級 Level</span>
+                    <span id="level-val-mobile" class="text-cyan-400 font-bold tech-font text-sm">1</span>
+                </div>
+                <div class="flex justify-between items-center bg-slate-950/50 px-3 py-1.5 rounded border border-slate-800/80">
+                    <span class="text-slate-400">暫存 Hold</span>
+                    <button id="mobile-hold-btn" class="bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-300 px-2 py-0.5 rounded text-[10px] uppercase border border-cyan-500/30 font-bold">
+                        按此暫存
+                    </button>
+                </div>
+            </div>
+
+            <!-- Score Block (Desktop Only) -->
+            <div class="hidden lg:block bg-slate-900/80 p-3 rounded-xl border border-slate-800 text-center backdrop-blur-md">
+                <span class="text-xs text-slate-400 uppercase tracking-wider block mb-1">Score</span>
+                <span id="score-display" class="text-3xl font-extrabold text-pink-500 tech-font">000000</span>
+            </div>
+
+            <!-- Control Buttons (Pause, Sound toggle) -->
+            <div class="flex flex-col gap-2 justify-center lg:w-full">
+                <button id="pause-button" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 rounded-lg text-xs font-bold uppercase tracking-wider border border-slate-700/60 transition-all duration-150">
+                    暫停遊戲 (P)
+                </button>
+                <button id="audio-toggle" class="px-4 py-1.5 bg-slate-800/40 hover:bg-slate-800 text-slate-400 rounded-lg text-[10px] font-semibold uppercase tracking-wider border border-slate-800/50 transition-all duration-150">
+                    🔊 聲音：開啟
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Mobile Virtual Gamepad Controls (Visible on mobile/tablets only) -->
+    <div id="virtual-gamepad" class="w-full max-w-sm grid grid-cols-5 gap-1.5 p-2 md:hidden">
+        <!-- Rotation -->
+        <button id="btn-rotate" class="flex flex-col items-center justify-center h-14 bg-indigo-950/50 border border-indigo-500/30 rounded-xl active:bg-indigo-900/60 active:scale-95 transition-all text-cyan-300">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89M9 11l3-3 3 3m-3-3v12" />
+            </svg>
+            <span class="text-[9px] font-bold mt-0.5 tracking-wider">旋轉</span>
+        </button>
+
+        <!-- Left -->
+        <button id="btn-left" class="flex items-center justify-center h-14 bg-slate-800/60 border border-slate-700/50 rounded-xl active:bg-slate-700/80 active:scale-95 transition-all text-slate-300">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+            </svg>
+        </button>
+
+        <!-- Soft Drop -->
+        <button id="btn-down" class="flex items-center justify-center h-14 bg-slate-800/60 border border-slate-700/50 rounded-xl active:bg-slate-700/80 active:scale-95 transition-all text-slate-300">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 13l-7 7-7-7m14-6l-7 7-7-7" />
+            </svg>
+        </button>
+
+        <!-- Right -->
+        <button id="btn-right" class="flex items-center justify-center h-14 bg-slate-800/60 border border-slate-700/50 rounded-xl active:bg-slate-700/80 active:scale-95 transition-all text-slate-300">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+            </svg>
+        </button>
+
+        <!-- Hard Drop -->
+        <button id="btn-space" class="flex flex-col items-center justify-center h-14 bg-cyan-950/40 border border-cyan-500/30 rounded-xl active:bg-cyan-900/60 active:scale-95 transition-all text-cyan-200">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
+            <span class="text-[9px] font-bold mt-0.5 tracking-wider">瞬降</span>
+        </button>
+    </div>
+
+    <!-- Instructions / Keyboard shortcuts for Desktop -->
+    <footer class="hidden md:block text-[11px] text-slate-500 text-center py-2 max-w-xl">
+        鍵盤操作方式：← → 左右移動 | ↑ 旋轉方塊 | ↓ 軟降落 | <b>Space</b> 瞬降 | <b>C</b> 暫存(Hold) | <b>P</b> 暫停
+    </footer>
+
+    <!-- SYNTHESIZED SOUND EFFECTS ENGINE (Web Audio API) -->
+    <script>
+        // Retro synth sound effects to avoid asset loading issues
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let soundEnabled = true;
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                switch (type) {
+                    case 'move':
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(150, now);
+                        osc.frequency.exponentialRampToValueAtTime(100, now + 0.08);
+                        gain.gain.setValueAtTime(0.1, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                        osc.start(now);
+                        osc.stop(now + 0.08);
+                        break;
+                    case 'rotate':
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(220, now);
+                        osc.frequency.exponentialRampToValueAtTime(330, now + 0.1);
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                        osc.start(now);
+                        osc.stop(now + 0.1);
+                        break;
+                    case 'lock':
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(90, now);
+                        osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+                        gain.gain.setValueAtTime(0.15, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                        osc.start(now);
+                        osc.stop(now + 0.12);
+                        break;
+                    case 'hold':
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(300, now);
+                        osc.frequency.exponentialRampToValueAtTime(450, now + 0.15);
+                        gain.gain.setValueAtTime(0.1, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                        osc.start(now);
+                        osc.stop(now + 0.15);
+                        break;
+                    case 'clear':
+                        // Harmonic double note for a rewarding feeling
+                        const frequencies = [261.63, 329.63, 392.00, 523.25]; // C chord
+                        frequencies.forEach((freq, index) => {
+                            const subOsc = audioCtx.createOscillator();
+                            const subGain = audioCtx.createGain();
+                            subOsc.connect(subGain);
+                            subGain.connect(audioCtx.destination);
+                            subOsc.type = 'sine';
+                            subOsc.frequency.setValueAtTime(freq, now + index * 0.05);
+                            subGain.gain.setValueAtTime(0.08, now + index * 0.05);
+                            subGain.gain.exponentialRampToValueAtTime(0.005, now + index * 0.05 + 0.25);
+                            subOsc.start(now + index * 0.05);
+                            subOsc.stop(now + index * 0.05 + 0.25);
+                        });
+                        break;
+                    case 'gameover':
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(150, now);
+                        osc.frequency.linearRampToValueAtTime(40, now + 0.8);
+                        gain.gain.setValueAtTime(0.2, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+                        osc.start(now);
+                        osc.stop(now + 0.8);
+                        break;
+                    case 'levelup':
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(440, now);
+                        osc.frequency.setValueAtTime(554.37, now + 0.1);
+                        osc.frequency.setValueAtTime(659.25, now + 0.2);
+                        osc.frequency.setValueAtTime(880, now + 0.3);
+                        gain.gain.setValueAtTime(0.1, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                        osc.start(now);
+                        osc.stop(now + 0.5);
+                        break;
+                }
+            } catch (error) {
+                console.warn('Audio contextual playback issue:', error);
+            }
+        }
+    </script>
+
+    <!-- CORE TETRIS GAMEPLAY SCRIPT -->
+    <script>
+        // Canvas Setup
+        const canvas = document.getElementById('tetris-canvas');
+        const ctx = canvas.getContext('2d');
+        const nextCanvas = document.getElementById('next-canvas');
+        const nextCtx = nextCanvas.getContext('2d');
+        const holdCanvas = document.getElementById('hold-canvas');
+        const holdCtx = holdCanvas.getContext('2d');
+
+        // Layout constants
+        const COLS = 10;
+        const ROWS = 20;
+        const BLOCK_SIZE = 30; // Matches width/height of main canvas (300/10)
+
+        // Color palettes (Bright tech glow design)
+        const PALETTE = {
+            1: { color: '#06b6d4', glow: 'rgba(6, 182, 212, 0.45)', name: 'I' }, // Cyan
+            2: { color: '#f43f5e', glow: 'rgba(244, 63, 94, 0.45)', name: 'Z' },  // Rose
+            3: { color: '#10b981', glow: 'rgba(16, 185, 129, 0.45)', name: 'S' },  // Emerald
+            4: { color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.45)', name: 'O' },  // Amber
+            5: { color: '#8b5cf6', glow: 'rgba(139, 92, 246, 0.45)', name: 'T' },  // Purple
+            6: { color: '#f97316', glow: 'rgba(249, 115, 22, 0.45)', name: 'L' },  // Orange
+            7: { color: '#3b82f6', glow: 'rgba(59, 130, 246, 0.45)', name: 'J' }   // Blue
+        };
+
+        // Tetromino definitions
+        const SHAPES = {
+            'I': [[0,0,0,0], [1,1,1,1], [0,0,0,0], [0,0,0,0]],
+            'Z': [[2,2,0], [0,2,2], [0,0,0]],
+            'S': [[0,3,3], [3,3,0], [0,0,0]],
+            'O': [[4,4], [4,4]],
+            'T': [[0,5,0], [5,5,5], [0,0,0]],
+            'L': [[0,0,6], [6,6,6], [0,0,0]],
+            'J': [[7,0,0], [7,7,7], [0,0,0]]
+        };
+
+        // Game State Variables
+        let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+        let score = 0;
+        let lines = 0;
+        let level = 1;
+        let isGameOver = false;
+        let isPaused = true;
+        let hasHeldThisTurn = false;
+
+        let activePiece = null;
+        let nextPiece = null;
+        let heldPieceType = null;
+
+        let lastTime = 0;
+        let dropCounter = 0;
+        let dropInterval = 1000; // Starting time interval in ms
+
+        // Retrieve local highscore
+        let highScore = parseInt(localStorage.getItem('tetris_neon_highscore')) || 0;
+        document.getElementById('high-score-display').innerText = String(highScore).padStart(6, '0');
+
+        // Piece Instance Constructor
+        class Piece {
+            constructor(type) {
+                this.type = type;
+                this.matrix = JSON.parse(JSON.stringify(SHAPES[type]));
+                this.x = Math.floor((COLS - this.matrix[0].length) / 2);
+                this.y = type === 'I' ? -1 : 0; // Better spawn alignment
+            }
+        }
+
+        // Generate a random piece type
+        function getRandomType() {
+            const types = Object.keys(SHAPES);
+            return types[Math.floor(Math.random() * types.length)];
+        }
+
+        // Collision Check Helper
+        function hasCollided(matrix, px, py) {
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    if (matrix[r][c] !== 0) {
+                        const boardX = px + c;
+                        const boardY = py + r;
+
+                        if (boardX < 0 || boardX >= COLS || boardY >= ROWS) {
+                            return true;
+                        }
+                        if (boardY >= 0 && board[boardY][boardX] !== 0) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Lock Active Piece into Board
+        function lockActivePiece() {
+            activePiece.matrix.forEach((row, r) => {
+                row.forEach((val, c) => {
+                    if (val !== 0) {
+                        const mapY = activePiece.y + r;
+                        const mapX = activePiece.x + c;
+                        if (mapY >= 0) {
+                            board[mapY][mapX] = val;
+                        } else {
+                            isGameOver = true;
+                        }
+                    }
+                });
+            });
+
+            playSound('lock');
+            clearCompleteLines();
+
+            if (isGameOver) {
+                triggerGameOver();
+            } else {
+                hasHeldThisTurn = false;
+                activePiece = nextPiece;
+                nextPiece = new Piece(getRandomType());
+                drawSideCanvas(nextCanvas, nextCtx, nextPiece.type);
+            }
+        }
+
+        // Linear sweep & score calculation
+        function clearCompleteLines() {
+            let cleared = 0;
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (board[r].every(val => val > 0)) {
+                    board.splice(r, 1);
+                    board.unshift(Array(COLS).fill(0));
+                    cleared++;
+                    r++; // Recheck the same row index now containing shifted rows
+                }
+            }
+
+            if (cleared > 0) {
+                lines += cleared;
+                
+                // Classic Tetris Multipliers
+                const points = [0, 100, 300, 500, 800];
+                score += (points[cleared] || 800) * level;
+
+                // Level progression
+                const previousLevel = level;
+                level = Math.floor(lines / 10) + 1;
+                
+                if (level > previousLevel) {
+                    playSound('levelup');
+                } else {
+                    playSound('clear');
+                }
+
+                // Adjust game speed
+                dropInterval = Math.max(100, 1000 - (level - 1) * 110);
+                updateDisplays();
+            }
+        }
+
+        // Draw individual pixel blocks with rounded corners and neon styling
+        function drawBlock(context, x, y, value, size = BLOCK_SIZE, isGhost = false) {
+            const theme = PALETTE[value];
+            if (!theme) return;
+
+            context.save();
+            const rad = 4; // Corner radius
+            const gap = 1;
+            const px = x * size + gap;
+            const py = y * size + gap;
+            const w = size - gap * 2;
+            const h = size - gap * 2;
+
+            context.beginPath();
+            context.moveTo(px + rad, py);
+            context.arcTo(px + w, py, px + w, py + h, rad);
+            context.arcTo(px + w, py + h, px, py + h, rad);
+            context.arcTo(px, py + h, px, py, rad);
+            context.arcTo(px, py, px + w, py, rad);
+            context.closePath();
+
+            if (isGhost) {
+                // Ghost piece outline layout
+                context.strokeStyle = theme.color;
+                context.lineWidth = 1.5;
+                context.globalAlpha = 0.35;
+                context.stroke();
+            } else {
+                // Filled standard piece
+                context.fillStyle = theme.color;
+                context.shadowBlur = 10;
+                context.shadowColor = theme.glow;
+                context.fill();
+
+                // Bright gloss reflection inside block
+                context.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                context.fillRect(px + 3, py + 3, 5, 2);
+            }
+            context.restore();
+        }
+
+        // Render Ghost landing projection
+        function drawGhostProjection() {
+            if (!activePiece) return;
+            let ghostY = activePiece.y;
+            while (!hasCollided(activePiece.matrix, activePiece.x, ghostY + 1)) {
+                ghostY++;
+            }
+            
+            activePiece.matrix.forEach((row, r) => {
+                row.forEach((val, c) => {
+                    if (val !== 0) {
+                        drawBlock(ctx, activePiece.x + c, ghostY + r, val, BLOCK_SIZE, true);
+                    }
+                });
+            });
+        }
+
+        // Primary board rendering function
+        function drawMainBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw fallen stack
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (board[r][c] !== 0) {
+                        drawBlock(ctx, c, r, board[r][c]);
+                    }
+                }
+            }
+
+            // Draw ghost preview outline
+            drawGhostProjection();
+
+            // Draw active player piece
+            if (activePiece) {
+                activePiece.matrix.forEach((row, r) => {
+                    row.forEach((val, c) => {
+                        if (val !== 0) {
+                            drawBlock(ctx, activePiece.x + c, activePiece.y + r, val);
+                        }
+                    });
+                });
+            }
+        }
+
+        // Draw side views (Next piece/Hold piece)
+        function drawSideCanvas(targetCanvas, targetCtx, pieceType) {
+            targetCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+            if (!pieceType) return;
+
+            const matrix = SHAPES[pieceType];
+            const size = matrix.length;
+            const gridBlock = 16; // Scaled down grid block
+            
+            // Auto centering calculations
+            const offX = (targetCanvas.width - matrix[0].length * gridBlock) / 2;
+            const offY = (targetCanvas.height - size * gridBlock) / 2;
+
+            matrix.forEach((row, r) => {
+                row.forEach((val, c) => {
+                    if (val !== 0) {
+                        drawBlock(targetCtx, c, r, val, gridBlock);
+                    }
+                });
+            });
+
+            // Adjust canvas centering physically via offset draw
+            targetCtx.save();
+            targetCtx.translate(offX, offY);
+            // Draw
+            matrix.forEach((row, r) => {
+                row.forEach((val, c) => {
+                    if (val !== 0) {
+                        // Offset translate alignment
+                        targetCtx.clearRect(c * gridBlock, r * gridBlock, gridBlock, gridBlock);
+                        drawBlock(targetCtx, c, r, val, gridBlock);
+                    }
+                });
+            });
+            targetCtx.restore();
+        }
+
+        // Synchronize values to dynamic elements
+        function updateDisplays() {
+            // Desk layout
+            document.getElementById('score-display').innerText = String(score).padStart(6, '0');
+            document.getElementById('level-display').innerText = level;
+            document.getElementById('lines-display').innerText = lines;
+
+            // Mobile layout
+            document.getElementById('score-val-mobile').innerText = score;
+            document.getElementById('level-val-mobile').innerText = level;
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('tetris_neon_highscore', highScore);
+                document.getElementById('high-score-display').innerText = String(highScore).padStart(6, '0');
+            }
+        }
+
+        // Rotate piece matrix clockwise with basic kickbacks
+        function rotateActivePiece() {
+            const matrix = activePiece.matrix;
+            const n = matrix.length;
+            const rotated = Array.from({ length: n }, () => Array(n).fill(0));
+
+            for (let r = 0; r < n; r++) {
+                for (let c = 0; c < n; c++) {
+                    rotated[c][n - 1 - r] = matrix[r][c];
+                }
+            }
+
+            // Wall Kick offsets check
+            const origX = activePiece.x;
+            const kickOffsets = [0, -1, 1, -2, 2];
+            for (let offset of kickOffsets) {
+                if (!hasCollided(rotated, activePiece.x + offset, activePiece.y)) {
+                    activePiece.matrix = rotated;
+                    activePiece.x += offset;
+                    playSound('rotate');
+                    break;
+                }
+            }
+        }
+
+        // Instantly slam piece to bottom (Hard Drop)
+        function executeHardDrop() {
+            if (isPaused || isGameOver) return;
+            let dropSteps = 0;
+            while (!hasCollided(activePiece.matrix, activePiece.x, activePiece.y + 1)) {
+                activePiece.y++;
+                dropSteps++;
+            }
+            score += dropSteps * 2; // Extra reward points for brave plays
+            updateDisplays();
+            lockActivePiece();
+        }
+
+        // Softly drop down one level
+        function executeSoftDrop() {
+            if (isPaused || isGameOver) return;
+            if (!hasCollided(activePiece.matrix, activePiece.x, activePiece.y + 1)) {
+                activePiece.y++;
+                score += 1;
+                updateDisplays();
+            } else {
+                lockActivePiece();
+            }
+            dropCounter = 0;
+        }
+
+        // Left / Right step shift
+        function moveSide(dir) {
+            if (isPaused || isGameOver) return;
+            if (!hasCollided(activePiece.matrix, activePiece.x + dir, activePiece.y)) {
+                activePiece.x += dir;
+                playSound('move');
+            }
+        }
+
+        // Hold Piece implementation
+        function executeHold() {
+            if (isPaused || isGameOver || hasHeldThisTurn) return;
+
+            const currentType = activePiece.type;
+            if (heldPieceType === null) {
+                heldPieceType = currentType;
+                activePiece = nextPiece;
+                nextPiece = new Piece(getRandomType());
+                drawSideCanvas(nextCanvas, nextCtx, nextPiece.type);
+            } else {
+                const temp = heldPieceType;
+                heldPieceType = currentType;
+                activePiece = new Piece(temp);
+            }
+
+            hasHeldThisTurn = true;
+            playSound('hold');
+            drawSideCanvas(holdCanvas, holdCtx, heldPieceType);
+        }
+
+        // Pause mechanism
+        function togglePause() {
+            if (isGameOver) return;
+            isPaused = !isPaused;
+
+            const overlay = document.getElementById('game-overlay');
+            const overlayTitle = document.getElementById('overlay-title');
+            const overlayMsg = document.getElementById('overlay-message');
+            const startBtn = document.getElementById('start-button');
+            const overlayLogo = document.getElementById('overlay-glow-logo');
+
+            if (isPaused) {
+                overlayTitle.innerText = "PAUSED";
+                overlayTitle.className = "text-3xl md:text-4xl font-black text-amber-400 mb-2 tracking-widest tech-font neon-text-pink";
+                overlayMsg.innerText = "星際脈衝已暫停，隨時按下方按鈕回到戰場！";
+                startBtn.innerText = "恢復遊戲";
+                overlayLogo.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-amber-400 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                `;
+                overlay.classList.remove('hidden', 'opacity-0');
+            } else {
+                overlay.classList.add('hidden', 'opacity-0');
+                lastTime = performance.now();
+                requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // Game Over Trigger
+        function triggerGameOver() {
+            playSound('gameover');
+            const overlay = document.getElementById('game-overlay');
+            const overlayTitle = document.getElementById('overlay-title');
+            const overlayMsg = document.getElementById('overlay-message');
+            const startBtn = document.getElementById('start-button');
+            const overlayLogo = document.getElementById('overlay-glow-logo');
+
+            overlayTitle.innerText = "GAME OVER";
+            overlayTitle.className = "text-3xl md:text-4xl font-black text-rose-500 mb-2 tracking-widest tech-font neon-text-pink";
+            overlayMsg.innerHTML = `挑戰結束！您的最終得分是：<br><span class="text-2xl text-cyan-400 font-bold tech-font">${score}</span>`;
+            startBtn.innerText = "重新挑戰";
+            overlayLogo.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            `;
+            overlay.classList.remove('hidden', 'opacity-0');
+        }
+
+        // Reset Everything
+        function startNewGame() {
+            board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+            score = 0;
+            lines = 0;
+            level = 1;
+            dropInterval = 1000;
+            isGameOver = false;
+            heldPieceType = null;
+            hasHeldThisTurn = false;
+
+            activePiece = new Piece(getRandomType());
+            nextPiece = new Piece(getRandomType());
+
+            drawSideCanvas(holdCanvas, holdCtx, null);
+            drawSideCanvas(nextCanvas, nextCtx, nextPiece.type);
+
+            updateDisplays();
+            document.getElementById('game-overlay').classList.add('hidden', 'opacity-0');
+            isPaused = false;
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Standard Game Loop
+        function gameLoop(time = 0) {
+            if (isPaused || isGameOver) return;
+
+            const deltaTime = time - lastTime;
+            lastTime = time;
+
+            dropCounter += deltaTime;
+            if (dropCounter > dropInterval) {
+                executeSoftDrop();
+            }
+
+            drawMainBoard();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- CONTROLS BINDING ---
+
+        // Physical Keyboard Events
+        window.addEventListener('keydown', e => {
+            // Prevent page scrolling on gaming inputs
+            if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+                e.preventDefault();
+            }
+
+            if (e.code === 'KeyP') {
+                togglePause();
+                return;
+            }
+
+            if (isPaused || isGameOver) return;
+
+            switch (e.code) {
+                case 'ArrowLeft':
+                case 'KeyA':
+                    moveSide(-1);
+                    break;
+                case 'ArrowRight':
+                case 'KeyD':
+                    moveSide(1);
+                    break;
+                case 'ArrowDown':
+                case 'KeyS':
+                    executeSoftDrop();
+                    break;
+                case 'ArrowUp':
+                case 'KeyW':
+                    rotateActivePiece();
+                    break;
+                case 'Space':
+                    executeHardDrop();
+                    break;
+                case 'KeyC':
+                case 'ShiftLeft':
+                    executeHold();
+                    break;
+            }
+        });
+
+        // Virtual Touch Gamepad click mappings
+        document.getElementById('btn-rotate').addEventListener('click', rotateActivePiece);
+        document.getElementById('btn-left').addEventListener('click', () => moveSide(-1));
+        document.getElementById('btn-down').addEventListener('click', executeSoftDrop);
+        document.getElementById('btn-right').addEventListener('click', () => moveSide(1));
+        document.getElementById('btn-space').addEventListener('click', executeHardDrop);
+        document.getElementById('mobile-hold-btn').addEventListener('click', executeHold);
+
+        // Header controls click mappings
+        document.getElementById('start-button').addEventListener('click', startNewGame);
+        document.getElementById('pause-button').addEventListener('click', togglePause);
+
+        // Audio toggle custom control
+        document.getElementById('audio-toggle').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('audio-toggle').innerText = soundEnabled ? '🔊 聲音：開啟' : '🔇 聲音：關閉';
+        });
+
+        // Initial Grid Draw
+        drawMainBoard();
+    </script>
+</body>
+</html>
